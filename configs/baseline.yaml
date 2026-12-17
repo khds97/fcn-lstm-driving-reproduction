@@ -1,0 +1,43 @@
+seed: 42
+
+data:
+  name: bddv
+  root: data
+  split:
+    train: TODO
+    validation: TODO
+    test: TODO
+  image:
+    width: 640
+    height: 360
+    fps: 3
+  sequence:
+    duration_seconds: 36
+    frames_per_sequence: 108
+
+model:
+  visual_encoder: dilated_fcn
+  temporal_encoder: lstm
+  lstm_hidden_size: 64
+  motion_head: TODO
+  segmentation_head: TODO
+
+training:
+  optimizer: sgd
+  learning_rate: 0.0001
+  momentum: 0.99
+  batch_size: 2
+  gradient_clip_norm: 10.0
+  learning_rate_plateau_factor: 0.5
+  epochs: TODO
+  device: auto
+
+loss:
+  motion: TODO
+  segmentation: TODO
+  segmentation_weight: TODO
+
+evaluation:
+  metrics:
+    - predictive_perplexity
+    - accuracy

@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+import torch
 from torch import Tensor, nn
 import torch.nn.functional as F
 
@@ -70,7 +71,7 @@ class DilatedAlexNetEncoder(nn.Module):
         self.conv4 = nn.Conv2d(384, 384, kernel_size=3, dilation=2, groups=2, padding=2)
         self.conv5 = nn.Conv2d(384, 256, kernel_size=3, dilation=2, groups=2, padding=2)
 
-        self.fc6 = nn.Conv2d(256, 4096, kernel_size=6, dilation=4, padding=10)
+        self.fc6 = nn.Conv2d(256, 4096, kernel_size=6, dilation=4, padding=0)
         self.drop6 = nn.Dropout(p=dropout)
         self.fc7 = nn.Conv2d(4096, 4096, kernel_size=1)
         self.drop7 = nn.Dropout(p=dropout)

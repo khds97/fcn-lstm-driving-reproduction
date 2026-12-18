@@ -39,14 +39,21 @@ class PrivilegedTrainingLoss(nn.Module):
     ) -> tuple[Tensor, dict[str, Tensor]]:
         if segmentation_logits.ndim != 4:
             raise ValueError("segmentation_logits must have shape [N,C,H,W]")
-        if segmentation_masks.ndim == 4:
+        if segmentation_masks.ndim == 5 and segmentation_masks.shape[-1] == 1:
+            masks = segmentation_masks[..., 0].reshape(
+                -1, segmentation_masks.shape[-3], segmentation_masks.shape[-2]
+            )
+        elif segmentation_masks.ndim == 4:
             masks = segmentation_masks.reshape(
                 -1, segmentation_masks.shape[-2], segmentation_masks.shape[-1]
             )
         elif segmentation_masks.ndim == 3:
             masks = segmentation_masks
         else:
-            raise ValueError("segmentation_masks must have shape [N,H,W] or [B,N,H,W]")
+            raise ValueError(
+                "segmentation_masks must be [N,H,W], [B,N,H,W], "
+                "or source-style [B,N,H,W,1]"
+            )
 
         if masks.shape[0] != segmentation_logits.shape[0]:
             raise ValueError(

@@ -103,3 +103,34 @@ data-driven boundaries depend on the empirical distribution file
 - `config.py`
 - `data_prepare/prepare_tfrecords.py`
 - `data_prepare/json_to_speed.py`
+
+## Privileged segmentation stream: source-code behavior
+
+The paper's privileged-learning experiment describes pairing each BDDV clip with
+10 BDD Segmentation images. The released TensorFlow provider does not implement
+that pairing as a clip-keyed lookup:
+
+- `city_frames` is a module constant set to 5.
+- The provider reads image and label path lists separately and asserts that the
+  two lists have equal lengths. Entries are paired by line index.
+- For each provider batch it computes
+  `city_batch = len_downsampled // n_sub_frame`, then reads
+  `city_frames * city_batch` consecutive image/mask pairs from a shared
+  `city_pointer`.
+- The resulting tensors are reshaped to
+  `[city_batch, 5, height, width, channels]`.
+- The pointer advances sequentially and wraps around the paired lists. The code
+  shown does not use a BDDV clip identifier to select segmentation images.
+
+Therefore, `city_frames=5` is the source provider's per-subsequence grouping
+value; it is not evidence that the paper's stated 10-image pairing is actually
+implemented as 10 images per BDDV clip. This reproduction keeps the distinction
+explicit. The new manifest loader supports an explicit configurable number of
+pairs (default 10 to reflect the paper description), but does not fabricate
+clip-to-segmentation associations. A manifest must state those associations.
+
+The original provider resizes segmentation images with nearest-neighbor
+interpolation. It resizes the paired color images with nearest-neighbor in the
+reader, then later resizes the color stream bilinearly when `resize_images`
+is enabled; the mask stream remains nearest-neighbor. Class-ID mapping in the
+released segmentation files still requires validation against actual files.

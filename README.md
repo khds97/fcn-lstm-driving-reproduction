@@ -53,7 +53,7 @@ Raw data, processed datasets, checkpoints, and experiment outputs must not be co
 - [x] Initialize project structure and research scope.
 - [ ] Verify original BDDV dataset and source-code availability.
 - [ ] Confirm inputs, targets, labels, coordinate frames, and data splits.
-- [ ] Implement data loading and preprocessing.
+- [x] Add an initial JSONL manifest-backed clip loader; real BDDV parsing and pairing validation remain.
 - [x] Implement the initial Dilated-FCN + LSTM(64) discrete-action model and four-class prediction head (architecture code only; pretrained weights not yet loaded).
 - [x] Implement initial privileged segmentation branch and equal-weight joint loss (data integration and verification outstanding).
 - [x] Add initial shape/objective/metric unit tests (not yet executed in a local checkout).
@@ -81,7 +81,7 @@ The initial paper-aligned discrete FCN-LSTM code is in `src/driving_model/models
 - `losses/privileged_training_loss.py`: equally weighted motion and pixel-wise segmentation cross entropy; ignore label 255.
 - `metrics/driving_metrics.py`: predictive perplexity and top-1 accuracy.
 
-This is an initial implementation of the discrete FCN-LSTM motion branch and optional privileged segmentation branch. ImageNet pretrained weights, BDDV/BDD segmentation pairing, the training loop, dataset labels, and end-to-end experiment verification remain outstanding. See `docs/implementation-status.md` and `docs/privileged-training.md`.
+This is an initial implementation of the discrete FCN-LSTM motion branch and optional privileged segmentation branch. ImageNet pretrained weights, real BDDV/BDD segmentation manifests and label validation, the training loop, and end-to-end experiment verification remain outstanding. See `docs/implementation-status.md` and `docs/privileged-training.md`.
 
 ## Initial environment
 

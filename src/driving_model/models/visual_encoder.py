@@ -6,6 +6,9 @@ implementation. It returns the spatial drop7 feature map, before global pooling.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
+import numpy as np
 import torch
 from torch import Tensor, nn
 import torch.nn.functional as F
@@ -77,6 +80,72 @@ class DilatedAlexNetEncoder(nn.Module):
 
         mean = torch.tensor([104.0069, 116.6687, 122.6789], dtype=torch.float32)
         self.register_buffer("mean_bgr", mean.view(1, 3, 1, 1), persistent=True)
+
+    def load_original_tensorflow_weights(
+        self,
+        checkpoint_path: str | Path,
+        strict: bool = True,
+    ) -> list[str]:
+        """Load the authors' NumPy-serialized TensorFlow AlexNet weights.
+
+        The source repository stores convolution kernels in TensorFlow HWIO
+        layout under layer dictionaries containing "weights" and "biases".
+        This loader converts them to PyTorch OIHW layout. It expects the
+        original converted .npy/.bin dictionary, not a raw Caffe checkpoint.
+        """
+        checkpoint = np.load(checkpoint_path, allow_pickle=True).item()
+        layer_names = ("conv1", "conv2", "conv3", "conv4", "conv5", "fc6", "fc7")
+        loaded: list[str] = []
+
+        with torch.no_grad():
+            for name in layer_names:
+                module = getattr(self, name)
+                if name not in checkpoint:
+                    if strict:
+                        raise KeyError(f"Missing layer {name!r} in {checkpoint_path}")
+                    continue
+
+                layer_data = checkpoint[name]
+                for source_key, parameter in (
+                    ("weights", module.weight),
+                    ("biases", module.bias),
+                ):
+                    if parameter is None:
+                        continue
+                    if source_key not in layer_data:
+                        if strict:
+                            raise KeyError(
+                                f"Missing {name}.{source_key} in {checkpoint_path}"
+                            )
+                        continue
+
+                    array = np.asarray(layer_data[source_key])
+                    if source_key == "weights":
+                        expected_hwio = (
+                            module.kernel_size[0],
+                            module.kernel_size[1],
+                            module.in_channels // module.groups,
+                            module.out_channels,
+                        )
+                        if array.size != int(np.prod(expected_hwio)):
+                            raise ValueError(
+                                f"{name} weights contain {array.size} values; "
+                                f"expected {int(np.prod(expected_hwio))}"
+                            )
+                        array = array.reshape(expected_hwio).transpose(3, 2, 0, 1)
+                    else:
+                        if array.size != parameter.numel():
+                            raise ValueError(
+                                f"{name} biases contain {array.size} values; "
+                                f"expected {parameter.numel()}"
+                            )
+                        array = array.reshape(tuple(parameter.shape))
+
+                    tensor = torch.from_numpy(np.ascontiguousarray(array))
+                    parameter.copy_(tensor.to(device=parameter.device, dtype=parameter.dtype))
+                loaded.append(name)
+
+        return loaded
 
     def preprocess(self, images: Tensor) -> Tensor:
         """Convert RGB [0,255] input to mean-subtracted BGR float input."""

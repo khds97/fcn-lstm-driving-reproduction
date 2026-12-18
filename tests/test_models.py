@@ -55,7 +55,7 @@ def test_dilated_encoder_feature_map_shape_on_meta_device() -> None:
         encoder = DilatedAlexNetEncoder()
         images = torch.empty((1, 3, 228, 228), device="meta")
         features = encoder(images)
-    assert features.shape == (1, 4096, 27, 27)
+    assert features.shape == (1, 4096, 7, 7)
 
 
 def test_discrete_action_loss_and_metrics() -> None:

@@ -29,6 +29,14 @@ The initial model follows the paper's discrete FCN-LSTM experiment rather than t
 
 See [privileged-training.md](privileged-training.md) for the method and limitations.
 
+## Dataset loader added (not yet executed)
+
+- `ClipManifestDataset` loads RGB frame sequences and aligned 4-class motion labels from JSONL.
+- Optional segmentation image/mask pairs are loaded explicitly from the same record.
+- RGB images are resized bilinearly; masks use nearest-neighbor and preserve integer IDs.
+- The manifest defaults to 10 segmentation pairs per clip (paper description), configurable for source-code investigations. It rejects mismatched image/mask counts and mismatched frame/label lengths.
+- This is a generic manifest adapter, not yet a verified BDDV dataset reader: source file formats, official split, class mapping, and actual BDDV target generation remain unresolved.
+
 ## Tests authored, not yet executed
 
 `tests/test_models.py` covers:
@@ -44,10 +52,10 @@ The tests have not been executed. A local `git clone` attempt failed because the
 ## Not yet implemented or verified
 
 1. **Pretrained initialization:** A loader supports the original NumPy-serialized TensorFlow checkpoint format and HWIO-to-OIHW conversion, but the checkpoint has not been obtained or loaded. The current encoder uses PyTorch initialization.
-2. **Data pairing:** Pair every BDDV clip with the 10 BDD Segmentation images described in the paper.
+2. **Data pairing:** Populate and validate real manifest records. The original provider uses 5 segmentation pairs per sub-sequence and sequential list-pointer pairing; reconcile this with the paper's 10-per-clip description before claiming faithful pairing.
 3. **Segmentation labels:** Validate actual image/mask formats, class IDs, resizing, and ignore-label convention against the released files.
 4. **Training loop:** Wire joint motion/segmentation losses, SGD settings, gradient clipping, checkpointing, and separate loss logging.
 5. **Dataset:** BDDV access and official train/validation/test split remain unverified.
 6. **Numerical equivalence:** Compare PyTorch layer outputs against the original TensorFlow implementation and pretrained reference outputs.
 
-Current status: **model branches and objective implemented; data/training/evaluation not yet reproduced**.
+Current status: **model branches, objective, and an initial manifest adapter implemented; real-data integration, training, and evaluation not yet reproduced**.

@@ -47,7 +47,7 @@ File: `src/driving_model/models/visual_encoder.py`
 
 ## Not yet implemented or verified
 
-1. **ImageNet pretrained weights.** The paper initializes AlexNet from ImageNet pretraining. The encoder currently uses PyTorch's default initialization. The authors' original pretrained checkpoint path is machine-local in their repository, and no compatible checkpoint has yet been obtained or converted. Until this is solved, the model architecture is implemented but the initialization is not a faithful reproduction.
+1. **ImageNet pretrained weights.** A loader now supports the authors' NumPy-serialized TensorFlow checkpoint format and converts HWIO kernels to PyTorch OIHW. However, the authors' original pretrained checkpoint path is machine-local in their repository, and no compatible checkpoint has yet been obtained or loaded. Until that checkpoint is available and its outputs are verified, the model currently uses PyTorch's default initialization and initialization is not a faithful reproduction.
 2. **Privileged segmentation pathway.** The shared visual encoder plus segmentation head, ignore-label handling, and joint motion/segmentation objective are not implemented yet.
 3. **Dataset and labels.** BDDV access, exact action-label construction, and official train/validation/test splits remain unverified.
 4. **Training protocol.** The paper's SGD settings, sequence sampling, checkpoint selection, and held-out evaluation have not yet been wired into a complete training run.

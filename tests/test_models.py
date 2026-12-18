@@ -78,7 +78,7 @@ def test_privileged_model_uses_optional_segmentation_stream() -> None:
     assert no_segmentation is None
 
     segmentation_images = torch.randn(2, 2, 3, 32, 32)
-    motion_logits, segmentation_logits = model(video, segmentation_images)
+    motion_logits, segmentation_logits = model(video, segmentation_images=segmentation_images)
     assert motion_logits.shape == (2, 3, 4)
     assert segmentation_logits is not None
     assert segmentation_logits.shape == (4, 19, 2, 2)
@@ -88,7 +88,7 @@ def test_privileged_loss_combines_motion_and_segmentation() -> None:
     motion_logits = torch.randn(2, 3, 4, requires_grad=True)
     motion_targets = torch.randint(0, 4, (2, 3))
     segmentation_logits = torch.randn(2, 19, 4, 4, requires_grad=True)
-    segmentation_masks = torch.randint(0, 19, (2, 16, 16))
+    segmentation_masks = torch.randint(0, 19, (1, 2, 16, 16, 1))
     segmentation_masks[:, :2, :2] = 255
 
     loss_fn = PrivilegedTrainingLoss()

@@ -47,7 +47,7 @@ The paper proposes joint motion prediction and pixel-level semantic segmentation
 
 The segmentation branch is not equivalent to using semantic segmentation output as the sole perception input. Figure 3 distinguishes privileged training from mediated perception and motion reflex.
 
-The exact segmentation decoder, class set, loss weighting, ignore-label handling, and image/label sampling must be established from the paper and the corresponding original experiment before implementation.
+The paper's privileged-training experiment attaches a 1x1 segmentation classifier after fc7, pairs each BDDV clip with 10 separate BDD Segmentation images, and weights the motion and segmentation losses equally. The original source uses 19 semantic classes and ignore label 255. The PyTorch implementation processes the video frames and separate segmentation images with the same visual-encoder module, then applies a 1x1 segmentation head to the segmentation-image fc7 features.
 
 ## 3. Paper experiments are not all one configuration
 
@@ -126,3 +126,16 @@ Do not call an experiment an exact reproduction when its data, labels, architect
 - Original TensorFlow implementation:
   https://github.com/gy20073/BDD_Driving_Model
 - Original implementation files inspected: config.py, models/car_stop_model.py, models/kaffe/caffenet.py, models/kaffe/caffenet_dilation8.py, and models/kaffe/network.py.
+
+
+## 9. Privileged Training implementation status
+
+The PyTorch implementation now includes `PrivilegedFCNLSTM` and `PrivilegedTrainingLoss`.
+
+- The driving video stream and the separately sampled BDD segmentation image stream share the same Dilated AlexNet encoder parameters.
+- A 1x1 convolution after the segmentation stream's `drop7` feature map predicts 19 semantic classes.
+- Segmentation masks are resized with nearest-neighbor interpolation to the logits resolution; label 255 is ignored.
+- Motion and segmentation cross-entropy losses are added with equal weights.
+- Video-only inference does not execute the segmentation branch.
+
+The source paper reports pairing each video clip with 10 BDD Segmentation images. The model supports a variable number of segmentation images per clip, but the dataset pairing loader and training loop are not yet implemented. See [privileged-training.md](privileged-training.md) and [implementation-status.md](implementation-status.md).

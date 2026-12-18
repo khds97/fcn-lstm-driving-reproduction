@@ -1,120 +1,128 @@
 # Architecture specification
 
-This document separates the paper's general architecture from the exact configuration
-used by the original author's continuous data-driven experiment. They must not be
-silently treated as identical.
+This document distinguishes the paper's proposed FCN-LSTM architecture, the experiments reported in the paper, and the named configurations in the authors' TensorFlow repository. The PyTorch reproduction must be driven by the paper. The original code is evidence for implementation details, but a convenient code configuration is not automatically the paper's canonical architecture.
 
-## 1. Paper-level architecture
+## 1. Paper's FCN-LSTM architecture
 
-The paper's FCN-LSTM concept combines:
+The primary architecture in Section 3.2 and Figure 2(a) is a Dilated FCN visual encoder followed by an LSTM temporal encoder and a motion prediction head.
 
-- A visual encoder that extracts features from each video frame.
-- An LSTM that models temporal context.
-- A motion prediction head that estimates a distribution over future egomotion.
-- An optional semantic-segmentation side task under privileged training.
+### Visual encoder
 
-The model predicts vehicle motion, not vehicle-specific steering or throttle actuation.
-Ground-truth segmentation is training supervision in the privileged-learning setup; it
-is not required as an inference input.
+The paper specifies:
+- Start from an ImageNet-pretrained AlexNet.
+- Remove POOL2 and POOL5.
+- Apply dilated convolutions from conv3 through fc7.
+- Preserve spatial information in the fully convolutional representation.
+- Fine-tune the visual encoder jointly with the temporal network.
 
-## 2. Original continuous data-driven configuration
+This is materially different from the standard CaffeNet classification backbone used by the authors' continuous_datadriven_bin configuration.
 
-The original `continuous_datadriven_bin` function calls
-`common_final_settings_continous` without overriding its default `basenet="32s"`.
-That selects the standard `CaffeNet` backbone, not `CaffeNet_dilation8`.
+### Temporal fusion
 
-The verified configuration and model path are:
+The paper describes extracting a visual representation at each time step and using an LSTM to fuse the sequence. Previous ground-truth vehicle-state signals, such as speed and angular velocity, may optionally be concatenated with the visual representation at each time step.
 
-1. **Frame input:** a batch of video sequences, each containing temporally sampled
-   frames. The data provider supplies images in sequence order.
-2. **Visual preprocessing:** the CaffeNet preprocessing subtracts the BGR mean
-   `[104.0069, 116.6687, 122.6789]` and swaps channels as implemented in
-   `models/kaffe/network.py`.
-3. **CNN feature extraction:** the original `LRCN` path runs the configured image
-   network over flattened batch/frame dimensions and reads the `drop7` feature.
-4. **Spatial aggregation:** `add_avepool_after_dim_reduction=True` and
-   `add_dim_reduction=False` in common settings. The implementation averages the
-   spatial dimensions of the CNN feature map to obtain one feature vector per frame.
-5. **Temporal model:** a TensorFlow `BasicLSTMCell` with
-   `lstm_hidden_units="64"` (one 64-unit layer) processes the sequence.
-6. **Motion head:** one linear fully connected layer maps each LSTM output to
-   `2 * discretize_n_bins = 362` logits.
-7. **Output split:** the first 181 logits represent course-change-rate classes; the
-   remaining 181 represent speed classes.
+The paper's main experiments use an LSTM with 64 hidden units (Section 5). The training sequence is processed sequentially using previous visual observations.
 
-This is an LRCN-style CNN+LSTM path in the original implementation. It is not the
-same backbone configuration as the separate `discrete_fcn_lstm` experiment, which
-explicitly selects `basenet="8s"` and therefore `CaffeNet_dilation8`.
+Do not assume that previous motion is always enabled in every experiment: Table 2 explicitly compares variants with and without speed input. The exact state channels used by each reproduction target must be recorded in the experiment configuration.
 
-## 3. Important configuration distinction: segmentation supervision
+### Motion prediction
 
-The shared settings enable privileged segmentation data only when `ptrain=True`.
-The original `continuous_datadriven_bin` configuration does not pass that argument,
-so it retains the default `ptrain=False`. Therefore, the source configuration by itself
-does not activate the segmentation branch or segmentation loss.
+The model estimates a probability distribution over feasible future egomotion/actions. It does not output vehicle-specific steering PWM, throttle, or actuator commands.
 
-The separate `ptrain_1000_FCN` configuration explicitly selects
-`basenet="8s"` and `ptrain=True`, which enables `city_data` and the segmentation
-network. This is a distinct experiment/configuration, not an automatic part of
-`continuous_datadriven_bin`.
+The paper studies both:
+- Discrete feasible actions: straight, stop, left turn, and right turn.
+- Continuous future motion, represented as a distribution over discretized action values rather than a single scalar regression output.
 
-The paper discusses FCN-LSTM and privileged segmentation as architectural ideas and
-experiments. For reproduction, record the exact selected configuration and do not
-combine settings from different original experiments without labeling the change.
+For the discrete task, the prediction horizon is the next 1/3 second. Do not apply that horizon to every continuous experiment without checking its specific definition.
 
-## 4. Continuous motion objective
+## 2. Privileged semantic-segmentation supervision
 
-The original `loss_car_loc_xy` function:
+The paper proposes joint motion prediction and pixel-level semantic segmentation supervision. This is a training-time auxiliary task under the privileged-learning paradigm:
 
-- Converts each continuous target pair to discrete course and speed labels.
-- Expands each target into a Gaussian-smoothed 181-element soft label
-  (`discretize_label_gaussian_sigma=0.5`).
-- Applies softmax cross-entropy separately to the course and speed logit slices.
-- Uses no class-balance weights when `class_balance_path` is empty.
+- The visual encoder is shared.
+- The motion pathway predicts future egomotion.
+- An auxiliary segmentation pathway predicts pixel-level semantic labels.
+- Motion and segmentation objectives jointly train the visual representation.
+- Segmentation labels are not required as inputs at inference.
 
-The two losses are added to TensorFlow's loss collection. The PyTorch reproduction
-must verify reduction and total-loss aggregation rather than assume that a framework's
-default reduction exactly matches TensorFlow Slim.
+The segmentation branch is not equivalent to using semantic segmentation output as the sole perception input. Figure 3 distinguishes privileged training from mediated perception and motion reflex.
 
-At inference, the original code decodes the two predicted distributions using the
-data-driven bin definitions. The model output is a distribution, not a direct
-regression scalar.
+The exact segmentation decoder, class set, loss weighting, ignore-label handling, and image/label sampling must be established from the paper and the corresponding original experiment before implementation.
 
-## 5. Input-state caveat
+## 3. Paper experiments are not all one configuration
 
-The original provider makes speed vectors available to the model, but
-`use_previous_speed_feature` defaults to `False` in `car_stop_model.py`.
-The LRCN path appends the speed sequence only when that flag is enabled. The
-`continuous_datadriven_bin` config does not explicitly enable it.
+Table 2 compares several visual/temporal variants, including CNN-LSTM, temporal CNN, and FCN-LSTM. In the reported discrete-action experiment, the FCN-LSTM row uses an FCN visual encoder and LSTM temporal encoder, without previous speed input. The paper separately evaluates speed-only, single-frame CNN, TCNN, and CNN-LSTM variants.
 
-This is a configuration/source-code detail that must be reconciled with the paper's
-description of conditioning on previous vehicle state before claiming an exact
-reproduction. Do not silently append speed features in the PyTorch model.
+Therefore, do not combine settings from different rows or tasks and label the result simply "the paper model."
 
-## 6. PyTorch module mapping
+The reported common training details include:
+- SGD optimizer.
+- Initial learning rate: 1e-4.
+- Momentum: 0.99.
+- Batch size: 2.
+- Learning-rate decay by 0.5 when training loss plateaus.
+- Gradient clipping: 10.
+- LSTM hidden size: 64.
+- Evaluation with predictive perplexity and maximum-likelihood action accuracy.
 
-For a faithful implementation of the selected original continuous data-driven
-configuration:
+These settings should be attached to the matching experiment, not blindly applied to unrelated ablations.
 
-- `visual_encoder.py`: CaffeNet-compatible visual backbone and preprocessing.
-- `temporal_encoder.py`: one-layer LSTM with hidden size 64.
-- `motion_head.py`: linear projection from 64 to 362 logits, split into two
-  181-class distributions.
-- `losses/motion_loss.py`: two soft-label cross-entropy terms with Gaussian-smoothed
-  targets and explicitly verified reduction semantics.
-- `datasets/`: synchronized frame/motion sampling and continuous target generation.
+## 4. Distinction from the authors' original code configurations
 
-A separate FCN-LSTM / privileged-training variant can be added after its exact
-configuration and feature-sharing path are specified. It must not be represented as
-the same experiment as the default continuous data-driven configuration.
+The original TensorFlow repository exposes multiple experiment functions. They are implementation configurations, not interchangeable names for the paper's architecture.
 
-## 7. Original source files inspected
+| Original configuration | Visual backbone / path | Segmentation supervision |
+|---|---|---|
+| continuous_datadriven_bin | Standard CaffeNet + LRCN/LSTM path | Not enabled by default |
+| discrete_fcn_lstm | CaffeNet_dilation8 | Not enabled by default |
+| ptrain_1000_FCN | CaffeNet_dilation8 | Enabled |
 
-- `config.py`: `continuous_datadriven_bin`, `discrete_fcn_lstm`,
-  `ptrain_1000_FCN`, `common_final_settings`.
-- `models/car_stop_model.py`: `LRCN`, `motion_tower`,
-  `privileged_training`, `loss_car_loc_xy`, `city_loss`.
-- `models/kaffe/caffenet_dilation8.py`.
-- `models/kaffe/network.py`.
-- Paper: https://openaccess.thecvf.com/content_cvpr_2017/papers/Xu_End-To-End_Learning_of_CVPR_2017_paper.pdf
-- Original implementation: https://github.com/gy20073/BDD_Driving_Model
+The default continuous data-driven configuration calls common_final_settings_continous without overriding its default basenet="32s", which selects standard CaffeNet. It does not pass ptrain=True.
+
+The separate discrete_fcn_lstm configuration explicitly passes basenet="8s", selecting CaffeNet_dilation8. The ptrain_1000_FCN configuration additionally enables ptrain=True.
+
+Consequently, implementing continuous_datadriven_bin alone is not a faithful implementation of the paper's proposed Dilated-FCN-LSTM with privileged segmentation. It is a distinct continuous-action experiment from the authors' codebase.
+
+## 5. Continuous data-driven configuration: verified source details
+
+The original continuous_datadriven_bin configuration specifies:
+- discretize_bin_type = "datadriven"
+- discretize_n_bins = 181
+- discretize_label_gaussian_sigma = 0.5
+- Empirical bin statistics loaded from empirical_dist_dataDriven.npy
+- Standard CaffeNet backbone by default
+- LSTM hidden size 64
+- A 362-logit motion head: 181 course classes and 181 speed classes
+
+Its loss_car_loc_xy path constructs Gaussian-smoothed course and speed labels and applies separate softmax cross-entropy losses. Exact empirical boundaries are unavailable unless the corresponding statistics file is obtained or recomputed from a documented dataset.
+
+This configuration is useful as a separately labeled source-code reproduction target. It must not replace the paper's Dilated FCN-LSTM architecture as the primary reproduction target.
+
+## 6. Data and preprocessing constraints
+
+The paper's BDDV experiment uses 21,808 training videos, 1,470 validation videos, and 3,561 test videos. Videos are truncated to 36 seconds, spatially downsampled to 640 x 360, and temporally downsampled to 3 Hz, yielding approximately 2.9 million frames.
+
+The original preprocessing code extracts high-resolution frames at 15 FPS and the provider applies a shared temporal offset and stride of five to both frames and motion labels. Preserve frame/label alignment.
+
+Do not claim exact BDDV reproduction until the original dataset, annotation definitions, train/validation/test split, and empirical bin statistics are available and verified. BDD100K is a different dataset and is not an automatic substitute.
+
+## 7. Implementation order
+
+The primary implementation should follow the paper's Dilated FCN-LSTM path and then add privileged segmentation supervision. The work should proceed in verifiable stages:
+
+1. Implement and shape-test the dilated AlexNet/FCN visual encoder.
+2. Implement temporal fusion with an LSTM of 64 hidden units and configurable previous-motion channels.
+3. Implement the discrete-action prediction head and its cross-entropy objective, matching the paper's discrete experiment.
+4. Add the auxiliary segmentation pathway and joint loss, after confirming the original segmentation label format and decoder details.
+5. Implement continuous-action distributions as a separate experiment, with the binning method and prediction horizon explicitly specified.
+6. Add dataset preparation and evaluation only after BDDV access and split definitions are verified.
+
+Do not call an experiment an exact reproduction when its data, labels, architecture, loss, or evaluation protocol differs from the paper. Document each deviation.
+
+## 8. Sources inspected
+
+- Paper, Section 3.2 (FCN-LSTM), Section 3.4 (discrete and continuous prediction), Section 3.5 (privileged information), and Section 5 (experiments):
+  https://openaccess.thecvf.com/content_cvpr_2017/papers/Xu_End-To-End_Learning_of_CVPR_2017_paper.pdf
+- Original TensorFlow implementation:
+  https://github.com/gy20073/BDD_Driving_Model
+- Original implementation files inspected: config.py, models/car_stop_model.py, models/kaffe/caffenet.py, models/kaffe/caffenet_dilation8.py, and models/kaffe/network.py.

@@ -10,6 +10,7 @@ import torch
 from torch import Tensor, nn
 
 from .fcn_lstm import FCNLSTM
+from .visual_encoder import DilatedAlexNetEncoder
 
 
 class PrivilegedFCNLSTM(FCNLSTM):
@@ -30,6 +31,7 @@ class PrivilegedFCNLSTM(FCNLSTM):
         self,
         num_segmentation_classes: int = 19,
         ignore_index: int = 255,
+        segmentation_reflection_pad: int = 86,
         previous_motion_dim: int = 0,
         hidden_size: int = 64,
         visual_encoder: nn.Module | None = None,
@@ -43,6 +45,9 @@ class PrivilegedFCNLSTM(FCNLSTM):
             raise ValueError("num_segmentation_classes must be greater than one")
         self.num_segmentation_classes = num_segmentation_classes
         self.ignore_index = ignore_index
+        if segmentation_reflection_pad < 0:
+            raise ValueError("segmentation_reflection_pad must be non-negative")
+        self.segmentation_reflection_pad = segmentation_reflection_pad
         feature_channels = int(getattr(self.visual_encoder, "output_channels", 4096))
         self.segmentation_head = nn.Conv2d(
             feature_channels, num_segmentation_classes, kernel_size=1
@@ -90,7 +95,12 @@ class PrivilegedFCNLSTM(FCNLSTM):
             )
 
         # Calling the same module reuses the exact FCN weights for both tasks.
-        segmentation_features = self.visual_encoder(flat_images)
+        if isinstance(self.visual_encoder, DilatedAlexNetEncoder):
+            segmentation_features = self.visual_encoder(
+                flat_images, reflection_pad=self.segmentation_reflection_pad
+            )
+        else:
+            segmentation_features = self.visual_encoder(flat_images)
         segmentation_logits = self.segmentation_head(segmentation_features)
         return motion_logits, segmentation_logits
 

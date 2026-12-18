@@ -73,9 +73,8 @@ def test_discrete_action_loss_and_metrics() -> None:
 def test_privileged_model_uses_optional_segmentation_stream() -> None:
     model = PrivilegedFCNLSTM(visual_encoder=TinyFeatureEncoder())
     video = torch.randn(2, 3, 3, 32, 32)
-    motion_only, no_segmentation = model(video)
+    motion_only = model(video)
     assert motion_only.shape == (2, 3, 4)
-    assert no_segmentation is None
 
     segmentation_images = torch.randn(2, 2, 3, 32, 32)
     motion_logits, segmentation_logits = model(video, segmentation_images=segmentation_images)

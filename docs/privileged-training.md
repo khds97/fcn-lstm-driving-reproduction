@@ -24,10 +24,10 @@ This is not mediated perception: segmentation predictions are not fed to the LST
 1. Driving video frames are encoded by the dilated AlexNet FCN.
 2. Spatially averaged `drop7` features are processed by the 64-unit LSTM.
 3. The motion head predicts four discrete action logits.
-4. A separate batch of segmentation images is passed through the same visual encoder instance.
+4. A separate batch of segmentation images is passed through the same visual encoder instance. The original source defaults to 86 pixels of reflection padding for this segmentation stream (`image_preprocess_pad_seg=-1`), while the discrete video stream explicitly uses zero extra padding.
 5. A 1x1 convolution after `drop7` predicts semantic class logits for each segmentation image.
 
-The video and segmentation images are separate data streams, but the visual encoder parameters are shared. Inference calls the model with video only and returns motion logits; no segmentation image or mask is needed.
+The video and segmentation images are separate data streams, but the visual encoder parameters are shared. The implementation defaults to 86-pixel reflection padding for segmentation images to match the original source configuration; this is independently configurable. Inference calls the model with video only and returns motion logits; no segmentation image or mask is needed.
 
 ### Loss
 

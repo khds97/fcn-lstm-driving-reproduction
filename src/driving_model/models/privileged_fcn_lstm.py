@@ -97,8 +97,8 @@ class PrivilegedFCNLSTM(FCNLSTM):
     def forward(
         self,
         video: Tensor,
-        segmentation_images: Tensor | None = None,
         previous_motion: Tensor | None = None,
+        segmentation_images: Tensor | None = None,
     ) -> Tensor | tuple[Tensor, Tensor | None]:
         """Inference accepts video alone; training may supply segmentation images."""
         if segmentation_images is None:

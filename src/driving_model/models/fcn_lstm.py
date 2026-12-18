@@ -1,7 +1,6 @@
 """Paper-aligned Dilated-FCN-LSTM model for discrete future actions."""
 from __future__ import annotations
 
-import torch
 from torch import Tensor, nn
 
 from .motion_head import DiscreteMotionHead
@@ -47,7 +46,7 @@ class FCNLSTM(nn.Module):
                 "video must have shape [B, T, 3, H, W], "
                 f"received {tuple(video.shape)}"
             )
-        batch, frames, channels, height, width = video.shape
+        batch, frames, channels, _, _ = video.shape
         if channels != 3:
             raise ValueError(f"Expected 3-channel RGB frames, received {channels}")
 

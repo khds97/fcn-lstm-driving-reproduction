@@ -1,0 +1,109 @@
+"""Dilated AlexNet visual encoder used by the paper's FCN-LSTM model.
+
+Input images are RGB tensors in the original 0..255 pixel range. The encoder
+converts them to BGR and subtracts the Caffe/ImageNet mean used by the source
+implementation. It returns the spatial drop7 feature map, before global pooling.
+"""
+from __future__ import annotations
+
+import torch
+from torch import Tensor, nn
+import torch.nn.functional as F
+
+
+class TensorFlowLocalResponseNorm(nn.Module):
+    """Match tf.nn.local_response_normalization's channel-wise formula."""
+
+    def __init__(
+        self,
+        depth_radius: int = 2,
+        alpha: float = 2e-5,
+        beta: float = 0.75,
+        bias: float = 1.0,
+    ) -> None:
+        super().__init__()
+        self.depth_radius = depth_radius
+        self.alpha = alpha
+        self.beta = beta
+        self.bias = bias
+
+    def forward(self, x: Tensor) -> Tensor:
+        if x.ndim != 4:
+            raise ValueError(f"LRN expects NCHW input, got shape {tuple(x.shape)}")
+        n, channels, height, width = x.shape
+        # Apply a depth-wise window over channels. Zero padding at channel
+        # boundaries matches TensorFlow's local response normalization.
+        values = x.square().permute(0, 2, 3, 1).reshape(-1, 1, channels)
+        kernel = x.new_ones((1, 1, 2 * self.depth_radius + 1))
+        summed = F.conv1d(values, kernel, padding=self.depth_radius)
+        scale = (self.bias + self.alpha * summed).pow(self.beta)
+        normalized = values / scale
+        return normalized.reshape(n, height, width, channels).permute(0, 3, 1, 2)
+
+
+class DilatedAlexNetEncoder(nn.Module):
+    """AlexNet-derived Dilated FCN from Section 3.2.1 of the paper.
+
+    The source implementation removes POOL2 and POOL5, applies dilation 2 to
+    conv3-conv5 and dilation 4 to fc6, and uses drop7 as the visual feature.
+    The default input size in the authors' discrete_fcn_lstm configuration is
+    228x228, with no extra reflection padding.
+    """
+
+    output_channels = 4096
+
+    def __init__(self, dropout: float = 0.5, reflection_pad: int = 0) -> None:
+        super().__init__()
+        self.reflection_pad = reflection_pad
+
+        self.conv1 = nn.Conv2d(3, 96, kernel_size=11, stride=4, padding=0)
+        self.pool1 = nn.MaxPool2d(kernel_size=3, stride=2)
+        self.norm1 = TensorFlowLocalResponseNorm()
+
+        self.conv2 = nn.Conv2d(96, 256, kernel_size=5, groups=2, padding=2)
+        self.norm2 = TensorFlowLocalResponseNorm()
+
+        self.conv3 = nn.Conv2d(256, 384, kernel_size=3, dilation=2, padding=2)
+        self.conv4 = nn.Conv2d(384, 384, kernel_size=3, dilation=2, groups=2, padding=2)
+        self.conv5 = nn.Conv2d(384, 256, kernel_size=3, dilation=2, groups=2, padding=2)
+
+        self.fc6 = nn.Conv2d(256, 4096, kernel_size=6, dilation=4, padding=10)
+        self.drop6 = nn.Dropout(p=dropout)
+        self.fc7 = nn.Conv2d(4096, 4096, kernel_size=1)
+        self.drop7 = nn.Dropout(p=dropout)
+
+        self.relu = nn.ReLU(inplace=True)
+
+        mean = torch.tensor([104.0069, 116.6687, 122.6789], dtype=torch.float32)
+        self.register_buffer("mean_bgr", mean.view(1, 3, 1, 1), persistent=True)
+
+    def preprocess(self, images: Tensor) -> Tensor:
+        """Convert RGB [0,255] input to mean-subtracted BGR float input."""
+        if images.ndim != 4 or images.shape[1] != 3:
+            raise ValueError(
+                "Expected RGB images with shape [N, 3, H, W], "
+                f"received {tuple(images.shape)}"
+            )
+        images = images.to(dtype=torch.float32)
+        images = images[:, [2, 1, 0], :, :]
+        images = images - self.mean_bgr
+        if self.reflection_pad:
+            p = self.reflection_pad
+            images = F.pad(images, (p, p, p, p), mode="reflect")
+        return images
+
+    def forward(self, images: Tensor) -> Tensor:
+        x = self.preprocess(images)
+
+        x = self.relu(self.conv1(x))
+        x = self.norm1(self.pool1(x))
+
+        x = self.norm2(self.conv2(x))
+        x = self.relu(self.conv3(x))
+        x = self.relu(self.conv4(x))
+        x = self.relu(self.conv5(x))
+
+        x = self.relu(self.fc6(x))
+        x = self.drop6(x)
+        x = self.relu(self.fc7(x))
+        return self.drop7(x)

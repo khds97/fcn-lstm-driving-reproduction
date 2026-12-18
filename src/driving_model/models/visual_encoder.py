@@ -147,7 +147,9 @@ class DilatedAlexNetEncoder(nn.Module):
 
         return loaded
 
-    def preprocess(self, images: Tensor) -> Tensor:
+    def preprocess(
+        self, images: Tensor, reflection_pad: int | None = None
+    ) -> Tensor:
         """Convert RGB [0,255] input to mean-subtracted BGR float input."""
         if images.ndim != 4 or images.shape[1] != 3:
             raise ValueError(
@@ -157,13 +159,17 @@ class DilatedAlexNetEncoder(nn.Module):
         images = images.to(dtype=torch.float32)
         images = images[:, [2, 1, 0], :, :]
         images = images - self.mean_bgr
-        if self.reflection_pad:
-            p = self.reflection_pad
-            images = F.pad(images, (p, p, p, p), mode="reflect")
+        pad = self.reflection_pad if reflection_pad is None else reflection_pad
+        if pad < 0:
+            raise ValueError("reflection_pad must be non-negative")
+        if pad:
+            images = F.pad(images, (pad, pad, pad, pad), mode="reflect")
         return images
 
-    def forward(self, images: Tensor) -> Tensor:
-        x = self.preprocess(images)
+    def forward(
+        self, images: Tensor, reflection_pad: int | None = None
+    ) -> Tensor:
+        x = self.preprocess(images, reflection_pad=reflection_pad)
 
         x = self.relu(self.conv1(x))
         x = self.norm1(self.pool1(x))

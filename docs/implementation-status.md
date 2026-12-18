@@ -2,59 +2,51 @@
 
 ## Implemented: discrete FCN-LSTM motion branch
 
-The first implementation follows the paper's discrete FCN-LSTM experiment rather than the authors' separate standard-CaffeNet continuous data-driven configuration.
+The initial model follows the paper's discrete FCN-LSTM experiment rather than the authors' separate standard-CaffeNet continuous data-driven configuration.
 
-### Visual encoder
+- Dilated AlexNet FCN visual encoder.
+- POOL2 and POOL5 omitted.
+- conv3-conv5 use dilation 2.
+- fc6 uses a 6x6 kernel with dilation 4 and valid padding.
+- fc7 is a 1x1 convolution; the spatial drop7 map is returned.
+- Grouped convolutions follow the original CaffeNet definitions.
+- TensorFlow-compatible channel-wise LRN.
+- RGB [0,255] input is converted to BGR and mean-subtracted.
+- 228x228 input produces a 7x7x4096 drop7 feature map with the source configuration's zero extra padding.
+- LSTM hidden size 64.
+- Optional previous-motion input is configurable and disabled by default for the selected FCN-LSTM row.
+- Four-way action logits: straight, stop, left turn, right turn.
 
-File: `src/driving_model/models/visual_encoder.py`
+## Implemented: privileged segmentation branch
 
-- AlexNet-derived fully convolutional visual encoder.
-- POOL2 and POOL5 are omitted.
-- conv3, conv4, and conv5 use dilation 2.
-- fc6 uses a 6x6 kernel with dilation 4.
-- fc7 is a 1x1 convolution.
-- The spatial `drop7` feature map is returned.
-- Grouped convolution settings follow the original CaffeNet definitions.
-- LRN implements the TensorFlow channel-window formula used by the source code.
-- Input contract: RGB NCHW tensors in the 0..255 range; preprocessing converts to BGR and subtracts [104.0069, 116.6687, 122.6789].
-- The source discrete_fcn_lstm configuration uses 228x228 images and zero extra reflection padding; at this input size, the expected drop7 map is 27x27x4096.
+- `PrivilegedFCNLSTM` applies the same visual encoder instance to driving video frames and a separate batch of segmentation images.
+- A 1x1 convolution after drop7 produces 19 semantic class logits.
+- The segmentation stream is optional; video-only inference returns motion logits.
+- Source-style segmentation masks with shape [B,N,H,W,1] are supported by the objective.
+- Ignore label 255 is excluded from segmentation cross entropy.
+- `PrivilegedTrainingLoss` adds motion and segmentation cross entropy with equal default weights, matching the paper's reported loss weighting.
 
-### Temporal and motion modules
+See [privileged-training.md](privileged-training.md) for the method and limitations.
 
-- `TemporalEncoder`: one-layer LSTM, hidden size 64.
-- Previous-motion features are optional and disabled by default for the paper's FCN-LSTM row in Table 2.
-- `FCNLSTM`: applies the visual encoder to every frame, spatially averages drop7 features, processes the sequence with the LSTM, and returns four action logits per frame.
-- Action class order: straight, stop, left turn, right turn.
+## Tests authored, not yet executed
 
-### Objective and metrics
+`tests/test_models.py` covers:
+- LSTM output shape and optional previous-motion validation.
+- Four-way output shape and batch/time preservation.
+- Dilated encoder's expected 7x7 spatial map for 228x228 input (meta-device shape test).
+- Motion loss and metrics.
+- Optional segmentation stream and segmentation logits shape.
+- Joint loss gradients and all-ignored mask handling.
 
-- `DiscreteActionLoss`: four-class cross entropy, unweighted by default.
-- `predictive_perplexity`: exponential of mean negative log likelihood over valid labels.
-- `action_accuracy`: top-1 accuracy over valid labels.
-
-### Tests authored
-
-`tests/test_models.py` includes checks for:
-- LSTM output shape.
-- Required optional motion-state input.
-- Four-way output shape.
-- Batch/time dimension preservation.
-- RGB input validation.
-- Expected 27x27 spatial feature map for a 228x228 input (meta-device shape test).
-- Discrete loss and evaluation metrics.
-
-**The tests have been added but have not yet been executed in a local checkout.** Do not interpret their presence as a passing test report.
+The tests have not been executed. A local `git clone` attempt failed because the execution environment could not resolve github.com. No passing test report is claimed.
 
 ## Not yet implemented or verified
 
-1. **ImageNet pretrained weights.** A loader now supports the authors' NumPy-serialized TensorFlow checkpoint format and converts HWIO kernels to PyTorch OIHW. However, the authors' original pretrained checkpoint path is machine-local in their repository, and no compatible checkpoint has yet been obtained or loaded. Until that checkpoint is available and its outputs are verified, the model currently uses PyTorch's default initialization and initialization is not a faithful reproduction.
-2. **Privileged segmentation pathway.** The shared visual encoder plus segmentation head, ignore-label handling, and joint motion/segmentation objective are not implemented yet.
-3. **Dataset and labels.** BDDV access, exact action-label construction, and official train/validation/test splits remain unverified.
-4. **Training protocol.** The paper's SGD settings, sequence sampling, checkpoint selection, and held-out evaluation have not yet been wired into a complete training run.
-5. **Numerical verification.** The PyTorch encoder has not yet been compared layer-by-layer against the TensorFlow source implementation or pretrained reference outputs.
+1. **Pretrained initialization:** A loader supports the original NumPy-serialized TensorFlow checkpoint format and HWIO-to-OIHW conversion, but the checkpoint has not been obtained or loaded. The current encoder uses PyTorch initialization.
+2. **Data pairing:** Pair every BDDV clip with the 10 BDD Segmentation images described in the paper.
+3. **Segmentation labels:** Validate actual image/mask formats, class IDs, resizing, and ignore-label convention against the released files.
+4. **Training loop:** Wire joint motion/segmentation losses, SGD settings, gradient clipping, checkpointing, and separate loss logging.
+5. **Dataset:** BDDV access and official train/validation/test split remain unverified.
+6. **Numerical equivalence:** Compare PyTorch layer outputs against the original TensorFlow implementation and pretrained reference outputs.
 
-## Reproduction status
-
-Current status: **initial model implementation; not a completed reproduction**.
-
-A faithful reproduction claim requires pretrained initialization, verified data and labels, the relevant training objectives, executed tests, and reported evaluation results.
+Current status: **model branches and objective implemented; data/training/evaluation not yet reproduced**.

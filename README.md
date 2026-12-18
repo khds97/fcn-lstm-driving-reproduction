@@ -2,7 +2,7 @@
 
 A PyTorch reproduction study of "End-to-End Learning of Driving Models from Large-Scale Video Datasets" (Xu et al., CVPR 2017).
 
-> Status: Initial project setup. No model results have been reproduced yet.
+> Status: Initial FCN-LSTM and privileged-segmentation model branches implemented; no model results have been reproduced yet.
 
 ## Paper
 

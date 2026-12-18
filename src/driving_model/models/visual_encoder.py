@@ -33,9 +33,10 @@ class TensorFlowLocalResponseNorm(nn.Module):
         n, channels, height, width = x.shape
         # Apply a depth-wise window over channels. Zero padding at channel
         # boundaries matches TensorFlow's local response normalization.
-        values = x.square().permute(0, 2, 3, 1).reshape(-1, 1, channels)
+        values = x.permute(0, 2, 3, 1).reshape(-1, 1, channels)
+        squared = values.square()
         kernel = x.new_ones((1, 1, 2 * self.depth_radius + 1))
-        summed = F.conv1d(values, kernel, padding=self.depth_radius)
+        summed = F.conv1d(squared, kernel, padding=self.depth_radius)
         scale = (self.bias + self.alpha * summed).pow(self.beta)
         normalized = values / scale
         return normalized.reshape(n, height, width, channels).permute(0, 3, 1, 2)

@@ -168,7 +168,7 @@ class DilatedAlexNetEncoder(nn.Module):
         x = self.relu(self.conv1(x))
         x = self.norm1(self.pool1(x))
 
-        x = self.norm2(self.conv2(x))
+        x = self.norm2(self.relu(self.conv2(x)))
         x = self.relu(self.conv3(x))
         x = self.relu(self.conv4(x))
         x = self.relu(self.conv5(x))

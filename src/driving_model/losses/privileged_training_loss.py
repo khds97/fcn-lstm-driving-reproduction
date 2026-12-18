@@ -73,6 +73,9 @@ class PrivilegedTrainingLoss(nn.Module):
         if not torch.any(valid):
             raise ValueError("Segmentation masks contain no valid pixels")
 
+        if not torch.any(masks != self.ignore_index):
+            raise ValueError("Resized segmentation masks contain no valid pixels")
+
         motion = self.motion_loss(motion_logits, motion_targets)
         segmentation = F.cross_entropy(
             segmentation_logits,

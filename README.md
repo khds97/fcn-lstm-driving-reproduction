@@ -76,10 +76,12 @@ The initial paper-aligned discrete FCN-LSTM code is in `src/driving_model/models
 - `temporal_encoder.py`: 64-unit LSTM with optional previous-motion input.
 - `motion_head.py`: four action logits (straight, stop, left turn, right turn).
 - `fcn_lstm.py`: sequence model returning `[batch, time, 4]` logits.
+- `privileged_fcn_lstm.py`: optional BDD segmentation stream with a shared FCN encoder and a 1x1 segmentation head after `drop7`.
 - `losses/discrete_action_loss.py`: unweighted four-class cross entropy by default.
+- `losses/privileged_training_loss.py`: equally weighted motion and pixel-wise segmentation cross entropy; ignore label 255.
 - `metrics/driving_metrics.py`: predictive perplexity and top-1 accuracy.
 
-This is the discrete FCN-LSTM motion branch, not yet the full privileged-training model. ImageNet pretrained weight loading, the segmentation branch, dataset labels, and end-to-end experiment verification remain outstanding. See `docs/implementation-status.md`.
+This is an initial implementation of the discrete FCN-LSTM motion branch and optional privileged segmentation branch. ImageNet pretrained weights, BDDV/BDD segmentation pairing, the training loop, dataset labels, and end-to-end experiment verification remain outstanding. See `docs/implementation-status.md` and `docs/privileged-training.md`.
 
 ## Initial environment
 

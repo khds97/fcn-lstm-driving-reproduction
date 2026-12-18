@@ -54,9 +54,10 @@ Raw data, processed datasets, checkpoints, and experiment outputs must not be co
 - [ ] Verify original BDDV dataset and source-code availability.
 - [ ] Confirm inputs, targets, labels, coordinate frames, and data splits.
 - [ ] Implement data loading and preprocessing.
-- [ ] Implement FCN-LSTM and prediction heads.
-- [ ] Implement motion and segmentation losses.
-- [ ] Add unit tests and a small-batch overfit test.
+- [x] Implement the initial Dilated-FCN + LSTM(64) discrete-action model and four-class prediction head (architecture code only; pretrained weights not yet loaded).
+- [ ] Implement and verify privileged segmentation branch and joint loss.
+- [x] Add initial shape/objective/metric unit tests (not yet executed in a local checkout).
+- [ ] Run the test suite and a small-batch overfit test.
 - [ ] Train and evaluate the baseline.
 - [ ] Compare with paper results and document deviations.
 - [ ] Run ablation experiments.
@@ -66,6 +67,19 @@ Raw data, processed datasets, checkpoints, and experiment outputs must not be co
 Every reported result should include its configuration, data split, random seed, code revision, and evaluation command. Any deviation from the paper must be explicit.
 
 A run using a substitute dataset is an adaptation or partial reproduction, not an exact reproduction of the original paper. This repository will not claim reproduction success until experiments have been run and verified.
+
+## Current implementation
+
+The initial paper-aligned discrete FCN-LSTM code is in `src/driving_model/models/`:
+
+- `visual_encoder.py`: Dilated AlexNet feature encoder, returning the spatial `drop7` map.
+- `temporal_encoder.py`: 64-unit LSTM with optional previous-motion input.
+- `motion_head.py`: four action logits (straight, stop, left turn, right turn).
+- `fcn_lstm.py`: sequence model returning `[batch, time, 4]` logits.
+- `losses/discrete_action_loss.py`: unweighted four-class cross entropy by default.
+- `metrics/driving_metrics.py`: predictive perplexity and top-1 accuracy.
+
+This is the discrete FCN-LSTM motion branch, not yet the full privileged-training model. ImageNet pretrained weight loading, the segmentation branch, dataset labels, and end-to-end experiment verification remain outstanding. See `docs/implementation-status.md`.
 
 ## Initial environment
 

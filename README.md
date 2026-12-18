@@ -55,7 +55,7 @@ Raw data, processed datasets, checkpoints, and experiment outputs must not be co
 - [ ] Confirm inputs, targets, labels, coordinate frames, and data splits.
 - [ ] Implement data loading and preprocessing.
 - [x] Implement the initial Dilated-FCN + LSTM(64) discrete-action model and four-class prediction head (architecture code only; pretrained weights not yet loaded).
-- [ ] Implement and verify privileged segmentation branch and joint loss.
+- [x] Implement initial privileged segmentation branch and equal-weight joint loss (data integration and verification outstanding).
 - [x] Add initial shape/objective/metric unit tests (not yet executed in a local checkout).
 - [ ] Run the test suite and a small-batch overfit test.
 - [ ] Train and evaluate the baseline.

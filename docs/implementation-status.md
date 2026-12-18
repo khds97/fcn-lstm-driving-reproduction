@@ -21,6 +21,7 @@ The initial model follows the paper's discrete FCN-LSTM experiment rather than t
 
 - `PrivilegedFCNLSTM` applies the same visual encoder instance to driving video frames and a separate batch of segmentation images.
 - A 1x1 convolution after drop7 produces 19 semantic class logits.
+- The segmentation stream defaults to 86-pixel reflection padding, matching the original source default; the video stream uses zero extra padding.
 - The segmentation stream is optional; video-only inference returns motion logits.
 - Source-style segmentation masks with shape [B,N,H,W,1] are supported by the objective.
 - Ignore label 255 is excluded from segmentation cross entropy.

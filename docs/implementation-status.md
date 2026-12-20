@@ -19,17 +19,17 @@ The initial model follows the paper's discrete FCN-LSTM experiment rather than t
 
 ## Implemented: privileged segmentation branch
 
-- \`PrivilegedFCNLSTM\` applies the same visual encoder instance to driving video frames and a separate batch of segmentation images.
+- `PrivilegedFCNLSTM` applies the same visual encoder instance to driving video frames and a separate batch of segmentation images.
 - A 1x1 convolution after drop7 produces 19 semantic class logits.
 - The segmentation stream defaults to 86-pixel reflection padding, matching the original source default; the video stream uses zero extra padding.
 - The segmentation stream is optional; video-only inference returns motion logits.
 - Source-style segmentation masks with shape [B,N,H,W,1] are supported by the objective.
 - Ignore label 255 is excluded from segmentation cross entropy.
-- \`PrivilegedTrainingLoss\` adds motion and segmentation cross entropy with equal default weights, matching the paper's reported loss weighting.
+- `PrivilegedTrainingLoss` adds motion and segmentation cross entropy with equal default weights, matching the paper's reported loss weighting.
 
 ## Dataset loader added (not yet executed)
 
-- \`ClipManifestDataset\` loads RGB frame sequences and aligned 4-class motion labels from JSONL.
+- `ClipManifestDataset` loads RGB frame sequences and aligned 4-class motion labels from JSONL.
 - Optional segmentation image/mask pairs are loaded explicitly from the same record.
 - RGB images are resized bilinearly; masks use nearest-neighbor and preserve integer IDs.
 - The manifest defaults to 10 segmentation pairs per clip (paper description), configurable for source-code investigations. It rejects mismatched image/mask counts and mismatched frame/label lengths.
@@ -37,10 +37,10 @@ The initial model follows the paper's discrete FCN-LSTM experiment rather than t
 
 ## Implemented: initial training pipeline (not yet run)
 
-- \`training.py\` provides fixed-length clip collation, one-epoch training, and validation.
+- `training.py` provides fixed-length clip collation, one-epoch training, and validation.
 - Training uses the joint motion/segmentation objective, SGD, global gradient-norm clipping, and separate component-loss logging.
 - Validation runs without gradient tracking and reports top-1 accuracy and predictive perplexity.
-- \`scripts/train.py\` reads YAML configuration and explicit train/validation JSONL manifests, saves last and best checkpoints, and applies ReduceLROnPlateau.
+- `scripts/train.py` reads YAML configuration and explicit train/validation JSONL manifests, saves last and best checkpoints, and applies ReduceLROnPlateau.
 - The initial collator intentionally rejects variable-length clips and inconsistent segmentation-pair counts; it does not silently pad temporal sequences.
 - The default 20 epochs is an engineering starting value, not a value claimed to come from the paper.
 

@@ -59,9 +59,9 @@ pip install -e .
 The initial privileged-training pipeline accepts explicit JSONL manifests:
 
 ```bash
-python scripts/train.py \\
-  --config configs/baseline.yaml \\
-  --train-manifest /path/to/train.jsonl \\
+python scripts/train.py \
+  --config configs/baseline.yaml \
+  --train-manifest /path/to/train.jsonl \
   --validation-manifest /path/to/validation.jsonl
 ```
 

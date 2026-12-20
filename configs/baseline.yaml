@@ -18,9 +18,14 @@ data:
 model:
   visual_encoder: dilated_fcn
   temporal_encoder: lstm
+  input_size: 228
   lstm_hidden_size: 64
-  motion_head: TODO
-  segmentation_head: TODO
+  motion_head: discrete_4_class
+  segmentation_head: conv1x1_19_class
+  num_segmentation_classes: 19
+  segmentation_images_per_clip: 10
+  segmentation_reflection_pad: 86
+  previous_motion_dim: 0
 
 training:
   optimizer: sgd
@@ -29,13 +34,18 @@ training:
   batch_size: 2
   gradient_clip_norm: 10.0
   learning_rate_plateau_factor: 0.5
-  epochs: TODO
+  scheduler_patience: 2
+  epochs: 20 # Initial engineering default; not a paper-reported epoch count.
+  num_workers: 0
   device: auto
+  output_dir: runs/baseline
 
 loss:
-  motion: TODO
-  segmentation: TODO
-  segmentation_weight: TODO
+  motion: cross_entropy
+  segmentation: cross_entropy
+  motion_weight: 1.0
+  segmentation_weight: 1.0
+  ignore_index: 255
 
 evaluation:
   metrics:

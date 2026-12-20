@@ -2,7 +2,7 @@
 
 A PyTorch reproduction study of "End-to-End Learning of Driving Models from Large-Scale Video Datasets" (Xu et al., CVPR 2017).
 
-> Status: Initial FCN-LSTM and privileged-segmentation model branches implemented; no model results have been reproduced yet.
+> Status: Initial FCN-LSTM, privileged-segmentation branches, and a configurable training entry point implemented. No model results have been reproduced yet.
 
 ## Paper
 
@@ -48,6 +48,19 @@ Raw data, processed datasets, checkpoints, and experiment outputs must not be co
 - src/driving_model/metrics/: evaluation metrics
 - tests/: automated tests
 
+## Training entry point
+
+The initial privileged-training pipeline accepts explicit JSONL manifests:
+
+\`\`\`bash
+python scripts/train.py \\
+  --config configs/baseline.yaml \\
+  --train-manifest /path/to/train.jsonl \\
+  --validation-manifest /path/to/validation.jsonl
+\`\`\`
+
+Each manifest record must contain aligned \`video_frames\` and \`motion_labels\` lists, plus paired \`segmentation_images\` and \`segmentation_masks\` lists. The initial pipeline expects fixed-length clips (108 frames by default) and a fixed number of segmentation pairs per clip. The actual BDDV manifest parser, official splits, class mapping, and target generation are not included or verified yet. See \`docs/implementation-status.md\`.
+
 ## Reproduction checklist
 
 - [x] Initialize project structure and research scope.
@@ -57,6 +70,7 @@ Raw data, processed datasets, checkpoints, and experiment outputs must not be co
 - [x] Implement the initial Dilated-FCN + LSTM(64) discrete-action model and four-class prediction head (architecture code only; pretrained weights not yet loaded).
 - [x] Implement initial privileged segmentation branch and equal-weight joint loss (data integration and verification outstanding).
 - [x] Add initial shape/objective/metric unit tests (not yet executed in a local checkout).
+- [x] Add an initial fixed-length training/validation loop and checkpoint entry point (not yet executed).
 - [ ] Run the test suite and a small-batch overfit test.
 - [ ] Train and evaluate the baseline.
 - [ ] Compare with paper results and document deviations.
@@ -70,18 +84,19 @@ A run using a substitute dataset is an adaptation or partial reproduction, not a
 
 ## Current implementation
 
-The initial paper-aligned discrete FCN-LSTM code is in `src/driving_model/models/`:
+The initial paper-aligned discrete FCN-LSTM code is in \`src/driving_model/models/\`:
 
-- `visual_encoder.py`: Dilated AlexNet feature encoder, returning the spatial `drop7` map.
-- `temporal_encoder.py`: 64-unit LSTM with optional previous-motion input.
-- `motion_head.py`: four action logits (straight, stop, left turn, right turn).
-- `fcn_lstm.py`: sequence model returning `[batch, time, 4]` logits.
-- `privileged_fcn_lstm.py`: optional BDD segmentation stream with a shared FCN encoder and a 1x1 segmentation head after `drop7`.
-- `losses/discrete_action_loss.py`: unweighted four-class cross entropy by default.
-- `losses/privileged_training_loss.py`: equally weighted motion and pixel-wise segmentation cross entropy; ignore label 255.
-- `metrics/driving_metrics.py`: predictive perplexity and top-1 accuracy.
+- \`visual_encoder.py\`: Dilated AlexNet feature encoder, returning the spatial \`drop7\` map.
+- \`temporal_encoder.py\`: 64-unit LSTM with optional previous-motion input.
+- \`motion_head.py\`: four action logits (straight, stop, left turn, right turn).
+- \`fcn_lstm.py\`: sequence model returning \`[batch, time, 4]\` logits.
+- \`privileged_fcn_lstm.py\`: optional BDD segmentation stream with a shared FCN encoder and a 1x1 segmentation head after \`drop7\`.
+- \`losses/discrete_action_loss.py\`: unweighted four-class cross entropy by default.
+- \`losses/privileged_training_loss.py\`: equally weighted motion and pixel-wise segmentation cross entropy; ignore label 255.
+- \`metrics/driving_metrics.py\`: predictive perplexity and top-1 accuracy.
+- \`training.py\` and \`scripts/train.py\`: initial fixed-length training and validation pipeline.
 
-This is an initial implementation of the discrete FCN-LSTM motion branch and optional privileged segmentation branch. ImageNet pretrained weights, real BDDV/BDD segmentation manifests and label validation, the training loop, and end-to-end experiment verification remain outstanding. See `docs/implementation-status.md` and `docs/privileged-training.md`.
+This is an initial implementation of the discrete FCN-LSTM motion branch and optional privileged segmentation branch. ImageNet pretrained weights, real BDDV/BDD segmentation manifests and label validation, and end-to-end experiment verification remain outstanding. See \`docs/implementation-status.md\` and \`docs/privileged-training.md\`.
 
 ## Initial environment
 

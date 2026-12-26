@@ -11,6 +11,18 @@ A PyTorch reproduction study of "End-to-End Learning of Driving Models from Larg
 - Paper: https://openaccess.thecvf.com/content_cvpr_2017/papers/Xu_End-To-End_Learning_of_CVPR_2017_paper.pdf
 - Original code and dataset reference cited in the paper: https://github.com/gy20073/BDD_Driving_Model/
 
+## Reproduction workflow
+
+The implementation is developed from the CVPR 2017 paper first. The authors' TensorFlow repository is intentionally treated as a later reference for an independent implementation audit, not as the specification used to write the initial PyTorch model.
+
+1. **Paper-first implementation:** extract the architecture, inputs, targets, losses, preprocessing, and experiment settings from the paper. Record details that the paper does not specify instead of silently treating assumptions as paper facts.
+2. **Component validation:** add and run shape, forward-pass, loss, and gradient tests for each model component before attempting full training.
+3. **Data and training validation:** verify dataset access, annotations, splits, target generation, and preprocessing; then run a small-batch overfit test before full experiments.
+4. **Evaluation:** report metrics with the exact configuration, split, seed, code revision, and command. Compare with paper-reported results only when the evaluation protocol and data are sufficiently comparable.
+5. **Original-code audit (after the paper-first implementation):** compare the PyTorch implementation with the authors' TensorFlow code and document any differences. Do not change the paper-derived implementation merely to imitate source-code details without first establishing whether those details are specified by the paper or are implementation choices.
+
+This order keeps three kinds of evidence separate: what the paper reports, what this repository implements, and what the authors' source code does.
+
 ## Research objectives
 
 1. Understand the paper's future egomotion prediction problem.
@@ -70,7 +82,7 @@ Each manifest record must contain aligned `video_frames` and `motion_labels` lis
 ## Reproduction checklist
 
 - [x] Initialize project structure and research scope.
-- [ ] Verify original BDDV dataset and source-code availability.
+- [ ] Verify original BDDV dataset access and availability.
 - [ ] Confirm inputs, targets, labels, coordinate frames, and data splits.
 - [x] Add an initial JSONL manifest-backed clip loader; real BDDV parsing and pairing validation remain.
 - [x] Implement the initial Dilated-FCN + LSTM(64) discrete-action model and four-class prediction head (architecture code only; pretrained weights not yet loaded).
@@ -79,7 +91,8 @@ Each manifest record must contain aligned `video_frames` and `motion_labels` lis
 - [x] Add an initial fixed-length training/validation loop and checkpoint entry point (not yet executed).
 - [ ] Run the test suite and a small-batch overfit test.
 - [ ] Train and evaluate the baseline.
-- [ ] Compare with paper results and document deviations.
+- [ ] Compare with paper-reported results where the data and evaluation protocol are comparable.
+- [ ] Audit the completed paper-first implementation against the authors' original source code and document differences.
 - [ ] Run ablation experiments.
 
 ## Reproducibility policy

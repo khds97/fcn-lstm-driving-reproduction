@@ -5,7 +5,7 @@ file unless absolute. The manifest keeps video/motion alignment and image/mask
 pairing explicit instead of guessing filenames from an unavailable dataset dump.
 """
 from __future__ import annotations
-
+from driving_model.datasets.action_labels import generate_action_labels
 import json
 from pathlib import Path
 from typing import Any
@@ -62,6 +62,40 @@ class ClipManifestDataset(Dataset):
     def _validate_record(self, record: dict[str, Any], line_number: int) -> None:
         frames = record.get("video_frames")
         labels = record.get("motion_labels")
+        velocity = record.get("velocity")
+
+        if labels is not None:
+            if not isinstance(labels, list) or len(labels) != len(frames):
+                raise ValueError(
+                    f"Line {line_number}: motion_labels must match video_frames"
+                )
+            if any(
+                not isinstance(label, int) or label not in range(4)
+                for label in labels
+            ):
+                raise ValueError(
+                    f"Line {line_number}: motion labels must be integer classes 0..3"
+                )
+        else:
+            if not isinstance(velocity, list) or len(velocity) != len(frames):
+                raise ValueError(
+                    f"Line {line_number}: provide motion_labels or aligned velocity"
+                )
+            try:
+                velocity_array = np.asarray(velocity, dtype=np.float64)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"Line {line_number}: velocity must contain numeric [vx, vy] pairs"
+                ) from exc
+
+            if velocity_array.shape != (len(frames), 2):
+                raise ValueError(
+                    f"Line {line_number}: velocity must have shape [frames, 2]"
+                )
+            if not np.isfinite(velocity_array).all():
+                raise ValueError(
+                    f"Line {line_number}: velocity must contain finite values"
+                )
         if not isinstance(frames, list) or not frames:
             raise ValueError(f"Line {line_number}: video_frames must be a non-empty list")
         if not isinstance(labels, list) or len(labels) != len(frames):
@@ -120,7 +154,14 @@ class ClipManifestDataset(Dataset):
     def __getitem__(self, index: int) -> dict[str, torch.Tensor | str]:
         record = self.records[index]
         video = torch.stack([self._load_rgb(path) for path in record["video_frames"]])
-        labels = torch.tensor(record["motion_labels"], dtype=torch.long)
+        if "motion_labels" in record:
+            labels = torch.tensor(record["motion_labels"], dtype=torch.long)
+        else:
+            labels = torch.from_numpy(
+                generate_action_labels(
+                    np.asarray(record["velocity"], dtype=np.float64)
+                )
+            ).long()
         item: dict[str, torch.Tensor | str] = {
             "video": video,
             "motion_labels": labels,
